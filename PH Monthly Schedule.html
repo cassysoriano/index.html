@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance Register</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #1A1E25;
+    --ink-2: #4A5260;
+    --ink-3: #8A919E;
+    --rule: #D0D4DB;
+    --rule-soft: #E8EAED;
+    --paper: #FFFFFF;
+    --parchment: #F6F5F1;
+    --accent: #1E3048;
+    --accent-2: #2C4A6E;
+    --accent-soft: #EBF0F7;
+    --gold: #896B38;
+    --serif: "Source Serif 4", Georgia, serif;
+    --sans: "Inter", system-ui, sans-serif;
+    --office-fg:#1E3048; --office-bg:#EBF0F7; --office-bd:#A8BEDB;
+    --wfh-fg:#1D4D3A;   --wfh-bg:#E6F2EC;   --wfh-bd:#9DC4B0;
+    --absent-fg:#6E2B26; --absent-bg:#F5ECEA; --absent-bd:#CFA9A5;
+    --undecided-fg:#6E530F; --undecided-bg:#F7F0DF; --undecided-bd:#D4BA80;
+  }
+  body { font-family: var(--sans); color: var(--ink); background: var(--parchment); min-height: 100vh; }
+
+  /* ── Layout ── */
+  .page { max-width: 860px; margin: 0 auto; padding: 32px 24px 48px; }
+
+  /* ── Letterhead ── */
+  .lh { display:flex; align-items:center; gap:16px; padding-bottom:18px; border-bottom:2px solid var(--ink); margin-bottom:0; flex-wrap:wrap; }
+  .lh-badge { width:44px; height:44px; border:1.5px solid var(--ink); border-radius:2px; display:flex; align-items:center; justify-content:center; font-family:var(--serif); font-weight:700; font-size:14px; letter-spacing:.06em; flex-shrink:0; }
+  .lh-text { flex:1; min-width:160px; }
+  .lh-text h1 { font-family:var(--serif); font-size:22px; font-weight:700; letter-spacing:.01em; line-height:1.2; }
+  .lh-text .sub { font-size:11.5px; color:var(--ink-2); text-transform:uppercase; letter-spacing:.07em; margin-top:3px; }
+  .lh-right { display:flex; align-items:center; gap:12px; }
+
+  /* ── Tabs ── */
+  .tabs { display:flex; border:1px solid var(--ink); }
+  .tab { background:var(--paper); border:none; border-right:1px solid var(--ink); padding:9px 20px; font-family:var(--sans); font-size:11.5px; font-weight:700; color:var(--ink-2); text-transform:uppercase; letter-spacing:.06em; cursor:pointer; }
+  .tab:last-child { border-right:none; }
+  .tab.on { background:var(--accent); color:#fff; }
+
+  /* ── Notice bar ── */
+  .notice { display:flex; justify-content:space-between; align-items:center; padding:11px 0 16px; border-bottom:1px solid var(--rule-soft); margin-bottom:24px; font-size:11.5px; color:var(--ink-2); font-family:var(--serif); font-style:italic; gap:12px; flex-wrap:wrap; }
+
+  /* ── Section label ── */
+  .slabel { font-size:10.5px; text-transform:uppercase; letter-spacing:.1em; color:var(--ink-3); font-weight:700; margin:24px 0 12px; padding-bottom:7px; border-bottom:1px solid var(--rule-soft); }
+
+  /* ── Buttons ── */
+  .btn { display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 18px; border-radius:2px; border:1px solid var(--rule); background:var(--paper); font-family:var(--sans); font-size:11.5px; font-weight:700; color:var(--ink); text-transform:uppercase; letter-spacing:.05em; cursor:pointer; }
+  .btn:hover { border-color:var(--ink-2); background:var(--accent-soft); }
+  .btn-primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .btn-primary:hover { background:var(--accent-2); border-color:var(--accent-2); }
+  .btn-ghost { border:none; background:none; height:auto; padding:0; color:var(--ink-3); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; cursor:pointer; font-family:var(--sans); }
+  .btn-ghost:hover { color:var(--absent-fg); }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .admin-link { border:none; background:none; font-family:var(--sans); font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--ink-3); cursor:pointer; opacity:.6; }
+  .admin-link:hover { opacity:1; color:var(--ink-2); }
+
+  /* ── Inputs ── */
+  input[type=text], input[type=password], textarea, select {
+    font-family:var(--sans); color:var(--ink); background:var(--paper);
+    border:1px solid var(--rule); border-radius:2px;
+  }
+  input[type=text]:focus, input[type=password]:focus, textarea:focus, select:focus {
+    outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft);
+  }
+  ::placeholder { color:var(--ink-3); font-style:italic; }
+  select.big-select { width:100%; max-width:380px; height:42px; padding:0 14px; font-size:14px; font-family:var(--serif); font-weight:500; }
+
+  /* ── Roster table ── */
+  .roster-bar { display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap; align-items:center; }
+  .roster-bar input { height:38px; padding:0 13px; font-size:13px; width:240px; }
+  table.rtable { border-collapse:collapse; width:100%; max-width:560px; }
+  table.rtable th { text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.07em; color:var(--ink-3); font-weight:700; padding:8px 10px; border-bottom:1.5px solid var(--ink); }
+  table.rtable td { padding:11px 10px; border-bottom:1px solid var(--rule-soft); font-family:var(--serif); font-size:13.5px; color:var(--ink); }
+  table.rtable td.r { text-align:right; font-family:var(--sans); }
+
+  /* ── Calendar ── */
+  .cal-head { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--rule-soft); flex-wrap:wrap; gap:10px; }
+  .cal-who { font-family:var(--serif); font-size:17px; font-weight:700; color:var(--ink); }
+  .cal-who small { display:block; font-family:var(--sans); font-size:10.5px; font-weight:600; color:var(--ink-3); text-transform:uppercase; letter-spacing:.06em; margin-top:3px; }
+  .mnav { display:flex; align-items:center; gap:3px; }
+  .mnav-btn { width:30px; height:30px; border:1px solid var(--rule); background:var(--paper); border-radius:2px; font-size:16px; color:var(--ink-2); cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  .mnav-btn:hover { background:var(--accent-soft); border-color:var(--accent); }
+  .mnav-label { font-family:var(--serif); font-size:14px; font-weight:600; min-width:148px; text-align:center; color:var(--ink); }
+
+  .dow-row { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:1px; background:var(--rule); border:1px solid var(--rule); }
+  .dow-row span { background:var(--accent-soft); text-align:center; font-size:9.5px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-2); padding:7px 0; }
+  .day-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:1px; background:var(--rule); border:1px solid var(--rule); border-top:none; }
+  .day { min-height:62px; aspect-ratio:1; background:var(--paper); border:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:4px; cursor:pointer; position:relative; }
+  .day:hover:not(:disabled) { background:var(--accent-soft); }
+  .day:disabled { background:var(--parchment); cursor:default; }
+  .day .dn { font-family:var(--serif); font-size:14px; font-weight:600; color:var(--ink); line-height:1; }
+  .day .ds { font-size:8.5px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; margin-top:1px; }
+  .day.wknd:not(.has-s) { background:#F0EFEB; }
+  .day.today .dn::after { content:""; display:block; width:4px; height:4px; border-radius:50%; background:var(--gold); margin:3px auto 0; }
+  .day.s-office { background:var(--office-bg); } .day.s-office .dn,.day.s-office .ds { color:var(--office-fg); }
+  .day.s-wfh { background:var(--wfh-bg); }    .day.s-wfh .dn,.day.s-wfh .ds { color:var(--wfh-fg); }
+  .day.s-absent { background:var(--absent-bg); } .day.s-absent .dn,.day.s-absent .ds { color:var(--absent-fg); }
+  .day.s-undecided { background:var(--undecided-bg); } .day.s-undecided .dn,.day.s-undecided .ds { color:var(--undecided-fg); }
+  .day.locked { cursor:default; }
+  .day.locked:hover { background:inherit; }
+  .day.locked.s-office:hover { background:var(--office-bg); }
+  .day.locked.s-wfh:hover { background:var(--wfh-bg); }
+  .day.locked.s-absent:hover { background:var(--absent-bg); }
+  .day.locked.s-undecided:hover { background:var(--undecided-bg); }
+  .name-locked-display {
+    display:flex; align-items:center; gap:12px; padding:10px 14px;
+    border:1px solid var(--rule); background:var(--paper); max-width:380px;
+    font-family:var(--serif); font-size:14px; font-weight:500; color:var(--ink);
+  }
+  .name-locked-badge {
+    font-size:9.5px; font-weight:700; text-transform:uppercase; letter-spacing:.07em;
+    color:var(--ink-3); border:1px solid var(--rule-soft); padding:3px 7px; white-space:nowrap;
+  }
+
+  .legend { display:flex; gap:20px; flex-wrap:wrap; margin-top:16px; padding-top:14px; border-top:1px solid var(--rule-soft); }
+  .legend-i { display:flex; align-items:center; gap:7px; font-size:12px; color:var(--ink-2); }
+  .swatch { width:11px; height:11px; border:1px solid; border-radius:1px; display:inline-block; }
+
+  /* ── Day entry panel ── */
+  .entry-panel { margin-top:22px; background:var(--paper); border:1px solid var(--rule); padding:22px 24px; }
+  .entry-title { font-family:var(--serif); font-size:15px; font-weight:700; color:var(--ink); padding-bottom:12px; border-bottom:1px solid var(--rule-soft); margin-bottom:16px; }
+  .pill-row { display:flex; border:1px solid var(--rule); width:fit-content; margin-bottom:16px; flex-wrap:wrap; }
+  .pill { border:none; border-right:1px solid var(--rule); background:var(--paper); padding:10px 18px; font-family:var(--sans); font-size:12px; font-weight:700; color:var(--ink-2); text-transform:uppercase; letter-spacing:.04em; cursor:pointer; }
+  .pill:last-child { border-right:none; }
+  .pill.on-office { background:var(--office-bg); color:var(--office-fg); }
+  .pill.on-wfh { background:var(--wfh-bg); color:var(--wfh-fg); }
+  .pill.on-absent { background:var(--absent-bg); color:var(--absent-fg); }
+  .pill.on-undecided { background:var(--undecided-bg); color:var(--undecided-fg); }
+  .field-label { font-size:10.5px; text-transform:uppercase; letter-spacing:.07em; font-weight:700; color:var(--ink-2); display:block; margin-bottom:6px; }
+  .reason-box { width:100%; border:1px solid var(--rule); border-radius:2px; padding:10px 12px; font-size:13.5px; font-family:var(--serif); resize:vertical; color:var(--ink); background:var(--paper); }
+  .reason-box:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .panel-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:18px; flex-wrap:wrap; align-items:center; }
+
+  /* ── Gate ── */
+  .gate { max-width:340px; margin:36px auto; text-align:center; }
+  .gate p { font-size:13.5px; color:var(--ink-2); font-family:var(--serif); margin-bottom:18px; }
+  .gate input { width:100%; height:42px; padding:0 16px; font-size:16px; letter-spacing:.25em; text-align:center; margin-bottom:10px; }
+  .gate-err { font-size:12px; color:var(--absent-fg); margin-bottom:10px; min-height:16px; font-weight:600; }
+
+  /* ── Dashboard ── */
+  .dash-bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; flex-wrap:wrap; gap:12px; }
+  .sheet { background:#fff; border:1px solid var(--rule); padding:26px 28px; }
+  .sheet-head { display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:16px; border-bottom:2px solid var(--ink); margin-bottom:18px; flex-wrap:wrap; gap:10px; }
+  .sheet-title { font-family:var(--serif); font-size:17px; font-weight:700; color:var(--ink); }
+  .sheet-meta { font-size:11px; color:var(--ink-3); font-style:italic; margin-top:3px; font-family:var(--serif); }
+  .sheet-legend { display:flex; gap:14px; flex-wrap:wrap; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-2); }
+  .sheet-legend .sl { display:flex; align-items:center; gap:5px; }
+
+  table.dtable { border-collapse:collapse; width:100%; font-size:10px; }
+  table.dtable th { font-weight:700; text-align:center; padding:5px 3px; border-bottom:2px solid var(--ink); color:var(--ink-2); font-size:9px; text-transform:uppercase; }
+  table.dtable th.tn { text-align:left; padding-left:6px; position:sticky; left:0; background:#fff; min-width:100px; }
+  table.dtable th.tw { color:var(--ink-3); }
+  table.dtable td { text-align:center; padding:4px 2px; border-bottom:1px solid var(--rule-soft); color:var(--ink-3); font-weight:700; }
+  table.dtable td.tn { text-align:left; font-weight:600; color:var(--ink); padding-left:6px; white-space:nowrap; position:sticky; left:0; background:#fff; font-family:var(--serif); font-size:11.5px; }
+  table.dtable td.tw:not([style]) { background:#F0EFEB; }
+  table.dtable tr:nth-child(even) td:not(.tn) { background:rgba(0,0,0,.012); }
+
+  .reasons-block { margin-top:18px; padding-top:14px; border-top:1px solid var(--rule); }
+  .reasons-title { font-size:10px; text-transform:uppercase; letter-spacing:.09em; font-weight:700; color:var(--ink-2); margin-bottom:10px; }
+  .reasons-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:4px 20px; }
+  .reason-line { font-size:9.5px; line-height:1.7; color:var(--ink-2); font-family:var(--serif); }
+  .reason-line .rd { font-weight:700; color:var(--ink); font-family:var(--sans); }
+  .reason-line .rs { font-weight:700; }
+
+  .empty { font-family:var(--serif); font-style:italic; font-size:14px; color:var(--ink-3); padding:36px 0; text-align:center; border:1px dashed var(--rule); margin-top:16px; }
+  .foot { margin-top:28px; padding-top:16px; border-top:1px solid var(--rule-soft); font-size:11px; color:var(--ink-3); font-family:var(--serif); font-style:italic; }
+  .saving { font-size:11px; color:var(--wfh-fg); font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+
+  @media(max-width:560px) {
+    .page { padding:20px 14px 36px; }
+    .lh-text h1 { font-size:18px; }
+    select.big-select { max-width:100%; }
+    .roster-bar input { width:100%; }
+    table.dtable { font-size:8.5px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="lh">
+    <div class="lh-badge">AR</div>
+    <div class="lh-text">
+      <h1 id="lh-h1">Attendance Register</h1>
+      <div class="sub" id="lh-sub">Monthly schedule submission — contractor entry</div>
+    </div>
+    <div class="lh-right" id="lh-right"></div>
+  </div>
+
+  <div id="notice-bar" style="display:none;" class="notice">
+    <span>Administrator session — do not share this view.</span>
+    <button class="btn-ghost" id="btn-exit-admin">Exit admin</button>
+  </div>
+
+  <div id="view-contractor"></div>
+  <div id="view-roster" style="display:none;"></div>
+  <div id="view-dashboard" style="display:none;"></div>
+  <div id="view-edit" style="display:none;"></div>
+  <div id="modal-slot"></div>
+
+  <div class="foot" id="page-foot">
+    Entries are recorded automatically upon save. Contact your administrator for roster changes.
+  </div>
+</div>
+
+<script>
+// ─── CONFIG ────────────────────────────────────────────────────
+const ADMIN_CODE = "0712"; // change this to whatever passcode you want
+const STORAGE_KEY_ROSTER = "ar_roster_v1";
+const STORAGE_KEY_ENTRIES = "ar_entries_v1";
+// ───────────────────────────────────────────────────────────────
+
+const STATUS = {
+  office:    { label:"Office",    short:"O", cls:"office" },
+  wfh:       { label:"WFH",       short:"W", cls:"wfh" },
+  absent:    { label:"Absent",    short:"A", cls:"absent" },
+  undecided: { label:"Undecided", short:"U", cls:"undecided" },
+};
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+const today = new Date();
+
+// ─── State ───────────────────────────────────────────────────
+let S = {
+  isAdmin: false,
+  adminTab: "roster",
+  roster: [],
+  entries: {},
+  activeName: "",
+  editName: "",
+  year: today.getFullYear(),
+  month: today.getMonth(),
+  modal: null,
+  reasonText: "",
+};
+
+
+
+// ─── Real storage: localStorage with JSON ────────────────────
+function lsGet(key) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch(e) { return null; }
+}
+function lsSet(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); return true; } catch(e) { return false; }
+}
+async function loadFromLocalBackup() {
+  return { roster: lsGet(STORAGE_KEY_ROSTER), entries: lsGet(STORAGE_KEY_ENTRIES) };
+}
+
+function loadRoster() { return lsGet(STORAGE_KEY_ROSTER) || []; }
+function saveRoster(r) { lsSet(STORAGE_KEY_ROSTER, r); }
+function loadEntries() { return lsGet(STORAGE_KEY_ENTRIES) || {}; }
+function saveEntries(e) { lsSet(STORAGE_KEY_ENTRIES, e); }
+
+// ─── Helpers ─────────────────────────────────────────────────
+function pad(n) { return String(n).padStart(2,"0"); }
+function mkey(y,m) { return y+"-"+pad(m+1); }
+function dkey(y,m,d) { return y+"-"+pad(m+1)+"-"+pad(d); }
+function dim(y,m) { return new Date(y,m+1,0).getDate(); }
+function fdow(y,m) { return new Date(y,m,1).getDay(); }
+function isWknd(d) { const w=new Date(S.year,S.month,d).getDay(); return w===0||w===6; }
+function esc(s) { return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ─── DOM refs ────────────────────────────────────────────────
+const $lhH1 = document.getElementById("lh-h1");
+const $lhSub = document.getElementById("lh-sub");
+const $lhRight = document.getElementById("lh-right");
+const $noticeBar = document.getElementById("notice-bar");
+const $vContractor = document.getElementById("view-contractor");
+const $vRoster = document.getElementById("view-roster");
+const $vDash = document.getElementById("view-dashboard");
+const $vEdit = document.getElementById("view-edit");
+const $modal = document.getElementById("modal-slot");
+const $foot = document.getElementById("page-foot");
+
+// ─── Init ────────────────────────────────────────────────────
+function init() {
+  S.roster = loadRoster();
+  S.entries = loadEntries();
+  if (S.roster.length) S.activeName = S.roster[0];
+  renderAll();
+}
+
+// ─── Master render ───────────────────────────────────────────
+function renderAll() {
+  renderChrome();
+  if (!S.isAdmin) {
+    showOnly($vContractor);
+    renderContractor();
+  } else if (S.adminTab === "roster") {
+    showOnly($vRoster);
+    renderRoster();
+  } else if (S.adminTab === "edit") {
+    showOnly($vEdit);
+    renderEditEntries();
+  } else {
+    showOnly($vDash);
+    renderDashboard();
+  }
+}
+
+function showOnly(el) {
+  [$vContractor,$vRoster,$vDash,$vEdit].forEach(v => v.style.display = v===el ? "" : "none");
+}
+
+function renderChrome() {
+  if (S.isAdmin) {
+    $lhSub.textContent = "Administrator overview — private session";
+    $noticeBar.style.display = "flex";
+    $foot.style.display = "none";
+    $lhRight.innerHTML = `
+      <div class="tabs">
+        <button class="tab ${S.adminTab==='roster'?'on':''}" id="tab-roster">Roster</button>
+        <button class="tab ${S.adminTab==='edit'?'on':''}" id="tab-edit">Edit Entries</button>
+        <button class="tab ${S.adminTab==='dashboard'?'on':''}" id="tab-dash">Dashboard</button>
+      </div>`;
+    document.getElementById("tab-roster").onclick = () => { S.adminTab="roster"; renderAll(); };
+    document.getElementById("tab-edit").onclick = () => { S.adminTab="edit"; if(!S.editName&&S.roster.length) S.editName=S.roster[0]; renderAll(); };
+    document.getElementById("tab-dash").onclick = () => { S.adminTab="dashboard"; renderAll(); };
+    document.getElementById("btn-exit-admin").onclick = () => { S.isAdmin=false; renderAll(); };
+  } else {
+    $lhSub.textContent = "Monthly schedule submission — contractor entry";
+    $noticeBar.style.display = "none";
+    $foot.style.display = "block";
+    $lhRight.innerHTML = `<button class="admin-link" id="btn-admin-open">Admin</button>`;
+    document.getElementById("btn-admin-open").onclick = openGate;
+  }
+}
+
+// ─── Gate ────────────────────────────────────────────────────
+function openGate() {
+  showOnly($vContractor);
+  $vContractor.innerHTML = `
+    <div class="gate">
+      <p>Enter the administrator passcode to manage the roster and view the dashboard.</p>
+      <input type="password" id="gate-in" placeholder="Passcode" inputmode="numeric" autocomplete="off" />
+      <div class="gate-err" id="gate-err"></div>
+      <button class="btn btn-primary" id="gate-go" style="width:100%;justify-content:center;">Enter</button>
+      <div style="margin-top:16px;"><button class="btn-ghost" id="gate-back">Back to entry</button></div>
+    </div>`;
+  const inp = document.getElementById("gate-in");
+  inp.focus();
+  function tryGate() {
+    if (inp.value === ADMIN_CODE) { S.isAdmin=true; S.adminTab="roster"; renderAll(); }
+    else { document.getElementById("gate-err").textContent="Incorrect passcode."; inp.value=""; inp.focus(); }
+  }
+  document.getElementById("gate-go").onclick = tryGate;
+  inp.onkeydown = e => { if(e.key==="Enter") tryGate(); };
+  document.getElementById("gate-back").onclick = () => renderAll();
+}
+
+// ─── Contractor view ─────────────────────────────────────────
+function getSessionName() { try { return sessionStorage.getItem("ar_locked_name") || ""; } catch(e){ return ""; } }
+function setSessionName(n) { try { sessionStorage.setItem("ar_locked_name", n); } catch(e){} }
+
+function renderContractor() {
+  S.roster = loadRoster();
+  S.entries = loadEntries();
+  if (S.roster.length && !S.roster.includes(S.activeName)) S.activeName = S.roster[0];
+
+  let html = `<p class="slabel">Step 1 — Select your name</p>`;
+
+  if (S.roster.length === 0) {
+    html += `<div class="empty">The roster has not been set up yet. Please contact your administrator.</div>`;
+    $vContractor.innerHTML = html;
+    return;
+  }
+
+  // If a name was locked this session, enforce it
+  const sessionName = getSessionName();
+  if (sessionName && S.roster.includes(sessionName)) {
+    S.activeName = sessionName;
+  }
+
+  const isLocked = !!(sessionName && S.roster.includes(sessionName));
+
+  if (isLocked) {
+    // Name is locked — show as read-only display, no dropdown
+    html += `
+      <div style="margin-bottom:26px;">
+        <label class="field-label" style="display:block;margin-bottom:8px;">Your name</label>
+        <div class="name-locked-display">
+          ${esc(S.activeName)}
+          <span class="name-locked-badge">Confirmed</span>
+        </div>
+      </div>`;
+  } else {
+    html += `
+      <div style="margin-bottom:26px;">
+        <label class="field-label" style="display:block;margin-bottom:8px;">Your name</label>
+        <select class="big-select" id="name-sel">
+          <option value="" disabled ${!S.activeName?'selected':''}>Choose from the roster…</option>
+          ${S.roster.map(n=>`<option value="${esc(n)}" ${S.activeName===n?'selected':''}>${esc(n)}</option>`).join("")}
+        </select>
+      </div>`;
+  }
+
+  if (S.activeName) {
+    html += `<p class="slabel">Step 2 — Mark each day for ${esc(S.activeName)}</p>`;
+    html += calendarHTML(isLocked);
+  }
+
+  $vContractor.innerHTML = html;
+  if (!isLocked) {
+    document.getElementById("name-sel").onchange = function() { S.activeName=this.value; renderContractor(); };
+  }
+  if (S.activeName) bindCalendar(() => renderContractor(), isLocked);
+}
+
+// ─── Calendar HTML ───────────────────────────────────────────
+function calendarHTML(isLocked) {
+  const y=S.year, m=S.month;
+  const numDays=dim(y,m), start=fdow(y,m);
+  let html = `
+    <div class="cal-head">
+      <div class="cal-who">${esc(S.activeName)}<small>Monthly attendance entry</small></div>
+      <div class="mnav">
+        <button class="mnav-btn" id="cal-prev">&#8249;</button>
+        <span class="mnav-label">${MONTHS[m]} ${y}</span>
+        <button class="mnav-btn" id="cal-next">&#8250;</button>
+      </div>
+    </div>
+    <div class="dow-row">${DOW.map(d=>`<span>${d}</span>`).join("")}</div>
+    <div class="day-grid">`;
+
+  for(let i=0;i<start;i++) html+=`<button class="day" disabled></button>`;
+  for(let d=1;d<=numDays;d++) {
+    const k=S.activeName+"|"+dkey(y,m,d);
+    const e=S.entries[k];
+    const s=e?STATUS[e.status]:null;
+    const isT=(today.getFullYear()===y&&today.getMonth()===m&&today.getDate()===d);
+    // A day is locked if it already has a saved entry (regardless of isLocked session state)
+    const dayLocked = !!s;
+    const cls=["day",isT?"today":"",isWknd(d)?"wknd":"",s?"has-s s-"+s.cls:"",dayLocked?"locked":""].filter(Boolean).join(" ");
+    html+=`<button class="${cls}" ${dayLocked?"":"data-day=\""+d+"\""} ${dayLocked?"disabled":""}>
+      <span class="dn">${d}</span>
+      ${s?`<span class="ds">${s.label}</span>`:""}
+    </button>`;
+  }
+  html += `</div>
+    <div class="legend">
+      ${Object.entries(STATUS).map(([k,s])=>`
+        <span class="legend-i">
+          <span class="swatch" style="background:var(--${s.cls}-bg);border-color:var(--${s.cls}-bd)"></span>
+          ${s.label}
+        </span>`).join("")}
+    </div>
+    <p style="margin-top:14px;font-size:11.5px;color:var(--ink-3);font-family:var(--serif);font-style:italic;">
+      Saved entries are final and cannot be edited. Contact your administrator for corrections.
+    </p>`;
+  return html;
+}
+
+function bindCalendar(rerender, isLocked) {
+  document.getElementById("cal-prev").onclick = () => { shiftMonth(-1); S.entries=loadEntries(); rerender(); };
+  document.getElementById("cal-next").onclick = () => { shiftMonth(1); S.entries=loadEntries(); rerender(); };
+  // Only bind days that have data-day (unsaved, unlocked days)
+  document.querySelectorAll(".day[data-day]").forEach(btn => {
+    btn.onclick = () => openDayPanel(parseInt(btn.dataset.day), rerender);
+  });
+}
+
+function shiftMonth(d) {
+  let m=S.month+d, y=S.year;
+  if(m<0){m=11;y--;} if(m>11){m=0;y++;}
+  S.month=m; S.year=y;
+}
+
+// ─── Day entry panel ─────────────────────────────────────────
+function openDayPanel(day, rerender) {
+  const k=S.activeName+"|"+dkey(S.year,S.month,day);
+  const ex=S.entries[k];
+  S.modal={day, status: ex?ex.status:"office"};
+  S.reasonText=ex?(ex.reason||""):"";
+  renderPanel(rerender);
+}
+
+function renderPanel(rerender) {
+  const m=S.modal;
+  const needReason=m.status!=="office";
+  const ph=m.status==="wfh"?"e.g. internet maintenance at office, client visit from home":m.status==="absent"?"e.g. sick leave, emergency, approved leave":"e.g. awaiting schedule confirmation";
+  $modal.innerHTML = `
+    <div class="entry-panel">
+      <div class="entry-title">${esc(S.activeName)} &mdash; ${MONTHS[S.month]} ${m.day}, ${S.year}</div>
+      <div class="pill-row">
+        ${Object.entries(STATUS).map(([k,s])=>`
+          <button class="pill ${m.status===k?'on-'+s.cls:''}" data-status="${k}">${s.label}</button>
+        `).join("")}
+      </div>
+      ${needReason?`
+        <div style="margin-bottom:16px;">
+          <label class="field-label">Reason for this entry</label>
+          <textarea class="reason-box" id="reason-inp" rows="2" placeholder="${esc(ph)}">${esc(S.reasonText)}</textarea>
+        </div>`:``}
+      <div class="panel-actions">
+        <button class="btn" id="panel-cancel">Cancel</button>
+        <button class="btn btn-primary" id="panel-save">Save entry</button>
+      </div>
+    </div>`;
+
+  document.querySelectorAll(".pill").forEach(btn => {
+    btn.onclick = () => {
+      const ta=document.getElementById("reason-inp");
+      if(ta) S.reasonText=ta.value;
+      S.modal.status=btn.dataset.status;
+      renderPanel(rerender);
+    };
+  });
+  const ta=document.getElementById("reason-inp");
+  if(ta) ta.oninput=()=>{S.reasonText=ta.value;};
+  document.getElementById("panel-cancel").onclick=()=>{$modal.innerHTML="";S.modal=null;};
+  document.getElementById("panel-save").onclick=()=>{
+    const k=S.activeName+"|"+dkey(S.year,S.month,S.modal.day);
+    S.entries[k]={status:S.modal.status, reason:S.modal.status==="office"?"":(S.reasonText||"").trim()};
+    saveEntries(S.entries);
+    // Lock this name to the session on first save
+    setSessionName(S.activeName);
+    $modal.innerHTML=""; S.modal=null; rerender();
+  };
+}
+
+// ─── Admin: Roster ───────────────────────────────────────────
+function renderRoster() {
+  S.roster=loadRoster();
+  let html=`<p class="slabel">Manage contractor roster</p>
+    <div class="roster-bar">
+      <input type="text" id="new-name" placeholder="Contractor full name" />
+      <button class="btn btn-primary" id="add-btn">Add to roster</button>
+    </div>`;
+  if(!S.roster.length) {
+    html+=`<div class="empty">Roster is empty. Add contractor names above — they will appear immediately in the contractor entry dropdown.</div>`;
+  } else {
+    html+=`<table class="rtable">
+      <thead><tr><th>#</th><th>Name</th><th class="r"></th></tr></thead>
+      <tbody>
+        ${S.roster.map((n,i)=>`
+          <tr>
+            <td style="color:var(--ink-3);font-family:var(--sans);font-size:11px;width:30px;">${i+1}</td>
+            <td>${esc(n)}</td>
+            <td class="r"><button class="btn-ghost" data-rm="${esc(n)}">Remove</button></td>
+          </tr>`).join("")}
+      </tbody>
+    </table>`;
+  }
+  $vRoster.innerHTML=html;
+  document.getElementById("add-btn").onclick=addToRoster;
+  document.getElementById("new-name").onkeydown=e=>{if(e.key==="Enter")addToRoster();};
+  document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>removeFromRoster(b.dataset.rm));
+}
+
+function addToRoster() {
+  const inp=document.getElementById("new-name");
+  const name=(inp.value||"").trim();
+  if(!name||S.roster.includes(name)){inp.value="";return;}
+  S.roster.push(name);
+  saveRoster(S.roster);
+  inp.value="";
+  renderRoster();
+}
+function removeFromRoster(name) {
+  S.roster=S.roster.filter(n=>n!==name);
+  saveRoster(S.roster);
+  renderRoster();
+}
+
+// ─── Admin: Edit Entries ─────────────────────────────────────
+function renderEditEntries() {
+  S.roster = loadRoster();
+  S.entries = loadEntries();
+  if (!S.editName || !S.roster.includes(S.editName)) S.editName = S.roster[0] || "";
+
+  let html = `<p class="slabel">Select contractor to edit</p>
+    <div style="margin-bottom:26px;">
+      <label class="field-label" style="display:block;margin-bottom:8px;">Contractor</label>
+      <select class="big-select" id="edit-name-sel">
+        ${S.roster.map(n=>`<option value="${esc(n)}" ${S.editName===n?'selected':''}>${esc(n)}</option>`).join("")}
+      </select>
+    </div>`;
+
+  if (!S.roster.length) {
+    html = `<div class="empty">No contractors on the roster yet. Add names from the Roster tab first.</div>`;
+    $vEdit.innerHTML = html;
+    return;
+  }
+
+  if (S.editName) {
+    html += `<p class="slabel">Editing schedule for ${esc(S.editName)}</p>`;
+    html += adminCalendarHTML();
+  }
+
+  $vEdit.innerHTML = html;
+  document.getElementById("edit-name-sel").onchange = function() {
+    S.editName = this.value; $modal.innerHTML=""; S.modal=null; renderEditEntries();
+  };
+  if (S.editName) bindAdminCalendar();
+}
+
+function adminCalendarHTML() {
+  const y=S.year, m=S.month;
+  const numDays=dim(y,m), start=fdow(y,m);
+  let html = `
+    <div class="cal-head">
+      <div class="cal-who">${esc(S.editName)}<small>Admin — all days editable</small></div>
+      <div class="mnav">
+        <button class="mnav-btn" id="edit-prev">&#8249;</button>
+        <span class="mnav-label">${MONTHS[m]} ${y}</span>
+        <button class="mnav-btn" id="edit-next">&#8250;</button>
+      </div>
+    </div>
+    <div class="dow-row">${DOW.map(d=>`<span>${d}</span>`).join("")}</div>
+    <div class="day-grid">`;
+
+  for(let i=0;i<start;i++) html+=`<button class="day" disabled></button>`;
+  for(let d=1;d<=numDays;d++) {
+    const k=S.editName+"|"+dkey(y,m,d);
+    const e=S.entries[k];
+    const s=e?STATUS[e.status]:null;
+    const isT=(today.getFullYear()===y&&today.getMonth()===m&&today.getDate()===d);
+    // Admin: all days clickable — show edit indicator on saved days
+    const cls=["day",isT?"today":"",isWknd(d)?"wknd":"",s?"has-s s-"+s.cls:""].filter(Boolean).join(" ");
+    html+=`<button class="${cls}" data-day="${d}">
+      <span class="dn">${d}</span>
+      ${s?`<span class="ds">${s.label}</span>`:""}
+    </button>`;
+  }
+  html += `</div>
+    <div class="legend">
+      ${Object.entries(STATUS).map(([k,s])=>`
+        <span class="legend-i">
+          <span class="swatch" style="background:var(--${s.cls}-bg);border-color:var(--${s.cls}-bd)"></span>
+          ${s.label}
+        </span>`).join("")}
+    </div>
+    <p style="margin-top:14px;font-size:11.5px;color:var(--ink-3);font-family:var(--serif);font-style:italic;">
+      Click any day to add, edit, or clear that contractor's entry.
+    </p>`;
+  return html;
+}
+
+function bindAdminCalendar() {
+  document.getElementById("edit-prev").onclick = () => { shiftMonth(-1); S.entries=loadEntries(); $modal.innerHTML=""; S.modal=null; renderEditEntries(); };
+  document.getElementById("edit-next").onclick = () => { shiftMonth(1); S.entries=loadEntries(); $modal.innerHTML=""; S.modal=null; renderEditEntries(); };
+  document.querySelectorAll(".day[data-day]").forEach(btn => {
+    btn.onclick = () => openAdminDayPanel(parseInt(btn.dataset.day));
+  });
+}
+
+function openAdminDayPanel(day) {
+  const k=S.editName+"|"+dkey(S.year,S.month,day);
+  const ex=S.entries[k];
+  S.modal={day, status: ex?ex.status:"office"};
+  S.reasonText=ex?(ex.reason||""):"";
+  renderAdminPanel();
+}
+
+function renderAdminPanel() {
+  const m=S.modal;
+  const needReason=m.status!=="office";
+  const ph=m.status==="wfh"?"e.g. internet maintenance at office, client visit from home":m.status==="absent"?"e.g. sick leave, emergency, approved leave":"e.g. awaiting schedule confirmation";
+  const k=S.editName+"|"+dkey(S.year,S.month,m.day);
+  const existing=!!S.entries[k];
+  $modal.innerHTML = `
+    <div class="entry-panel">
+      <div class="entry-title">
+        Editing: ${esc(S.editName)} &mdash; ${MONTHS[S.month]} ${m.day}, ${S.year}
+        ${existing?`<span style="font-size:11px;font-family:var(--sans);font-weight:600;color:var(--gold);margin-left:10px;text-transform:uppercase;letter-spacing:.05em;">Existing entry</span>`:`<span style="font-size:11px;font-family:var(--sans);font-weight:600;color:var(--ink-3);margin-left:10px;text-transform:uppercase;letter-spacing:.05em;">New entry</span>`}
+      </div>
+      <div class="pill-row">
+        ${Object.entries(STATUS).map(([k,s])=>`
+          <button class="pill ${m.status===k?'on-'+s.cls:''}" data-status="${k}">${s.label}</button>
+        `).join("")}
+      </div>
+      ${needReason?`
+        <div style="margin-bottom:16px;">
+          <label class="field-label">Reason</label>
+          <textarea class="reason-box" id="reason-inp" rows="2" placeholder="${esc(ph)}">${esc(S.reasonText)}</textarea>
+        </div>`:``}
+      <div class="panel-actions">
+        ${existing?`<button class="btn-ghost" id="panel-clear" style="color:var(--absent-fg);">Clear entry</button>`:""}
+        <button class="btn" id="panel-cancel">Cancel</button>
+        <button class="btn btn-primary" id="panel-save">Save changes</button>
+      </div>
+    </div>`;
+
+  document.querySelectorAll(".pill").forEach(btn => {
+    btn.onclick = () => {
+      const ta=document.getElementById("reason-inp");
+      if(ta) S.reasonText=ta.value;
+      S.modal.status=btn.dataset.status;
+      renderAdminPanel();
+    };
+  });
+  const ta=document.getElementById("reason-inp");
+  if(ta) ta.oninput=()=>{ S.reasonText=ta.value; };
+  document.getElementById("panel-cancel").onclick=()=>{ $modal.innerHTML=""; S.modal=null; };
+  const clearBtn=document.getElementById("panel-clear");
+  if(clearBtn) clearBtn.onclick=()=>{
+    const key=S.editName+"|"+dkey(S.year,S.month,S.modal.day);
+    delete S.entries[key]; saveEntries(S.entries);
+    $modal.innerHTML=""; S.modal=null; renderEditEntries();
+  };
+  document.getElementById("panel-save").onclick=()=>{
+    const key=S.editName+"|"+dkey(S.year,S.month,S.modal.day);
+    S.entries[key]={status:S.modal.status, reason:S.modal.status==="office"?"":(S.reasonText||"").trim()};
+    saveEntries(S.entries);
+    $modal.innerHTML=""; S.modal=null; renderEditEntries();
+  };
+}
+
+// ─── Admin: Dashboard ────────────────────────────────────────
+function renderDashboard() {
+  S.roster=loadRoster(); S.entries=loadEntries();
+  if(!S.roster.length){
+    $vDash.innerHTML=`<div class="empty">No contractors on the roster. Add names from the Roster tab first.</div>`;
+    return;
+  }
+  const y=S.year,m=S.month,nd=dim(y,m);
+  const days=[...Array(nd).keys()].map(i=>i+1);
+  const sum={};
+  S.roster.forEach(n=>{sum[n]={office:0,wfh:0,absent:0,undecided:0};});
+  Object.entries(S.entries).forEach(([k,v])=>{
+    const name=k.split("|")[0];
+    if(sum[name]&&v.status) sum[name][v.status]++;
+  });
+  const reasons=[];
+  Object.entries(S.entries).forEach(([k,v])=>{
+    const [name,date]=k.split("|");
+    if(v.status!=="office"&&v.reason) reasons.push({name,date,status:v.status,reason:v.reason});
+  });
+  reasons.sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name));
+
+  let html=`
+    <div class="dash-bar">
+      <div class="mnav">
+        <button class="mnav-btn" id="dash-prev">&#8249;</button>
+        <span class="mnav-label">${MONTHS[m]} ${y}</span>
+        <button class="mnav-btn" id="dash-next">&#8250;</button>
+      </div>
+      <button class="btn btn-primary" id="export-pdf">Download PDF</button>
+    </div>
+    <div id="cs-sheet" class="sheet">
+      <div class="sheet-head">
+        <div>
+          <div class="sheet-title">Contractor Attendance Register &mdash; ${MONTHS[m]} ${y}</div>
+          <div class="sheet-meta">Office, work-from-home, absence and undecided status by date</div>
+        </div>
+        <div class="sheet-legend">
+          ${Object.entries(STATUS).map(([k,s])=>`<span class="sl"><span class="swatch" style="background:var(--${s.cls}-bg);border-color:var(--${s.cls}-bd)"></span>${s.label}</span>`).join("")}
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="dtable">
+          <thead><tr>
+            <th class="tn">Contractor</th>
+            ${days.map(d=>`<th class="${isWknd(d)?'tw':''}">${d}</th>`).join("")}
+            <th>O</th><th>W</th><th>A</th><th>U</th>
+          </tr></thead>
+          <tbody>
+            ${S.roster.map(name=>{
+              const sm=sum[name];
+              return `<tr>
+                <td class="tn">${esc(name)}</td>
+                ${days.map(d=>{
+                  const k=name+"|"+dkey(y,m,d);
+                  const e=S.entries[k];
+                  const s=e?STATUS[e.status]:null;
+                  const style=s?`background:var(--${s.cls}-bg);color:var(--${s.cls}-fg);`:'';
+                  return `<td class="${isWknd(d)&&!s?'tw':''}" style="${style}">${s?s.short:'·'}</td>`;
+                }).join("")}
+                <td style="color:var(--office-fg)">${sm.office}</td>
+                <td style="color:var(--wfh-fg)">${sm.wfh}</td>
+                <td style="color:var(--absent-fg)">${sm.absent}</td>
+                <td style="color:var(--undecided-fg)">${sm.undecided}</td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+      ${reasons.length?`
+        <div class="reasons-block">
+          <div class="reasons-title">Reasons on file — WFH, Absence &amp; Undecided</div>
+          <div class="reasons-grid">
+            ${reasons.map(r=>`
+              <p class="reason-line">
+                <span class="rd">${r.date.slice(8)}</span> ${esc(r.name)} — 
+                <span class="rs" style="color:var(--${STATUS[r.status].cls}-fg)">${STATUS[r.status].label}</span>: 
+                ${esc(r.reason)}
+              </p>`).join("")}
+          </div>
+        </div>`:''}
+    </div>
+    <p class="foot" style="display:block;">This sheet exports as a single-page landscape PDF — all contractors, day grid, totals, and reasons log.</p>`;
+
+  $vDash.innerHTML=html;
+  document.getElementById("dash-prev").onclick=()=>{shiftMonth(-1);S.entries=loadEntries();renderDashboard();};
+  document.getElementById("dash-next").onclick=()=>{shiftMonth(1);S.entries=loadEntries();renderDashboard();};
+  document.getElementById("export-pdf").onclick=exportPDF;
+}
+
+// ─── PDF export ──────────────────────────────────────────────
+async function exportPDF() {
+  const btn=document.getElementById("export-pdf");
+  const node=document.getElementById("cs-sheet");
+  if(!node||typeof html2canvas==="undefined"||!window.jspdf){alert("PDF library not loaded yet. Please wait a moment and try again.");return;}
+  btn.disabled=true; btn.textContent="Exporting…";
+  try {
+    const canvas=await html2canvas(node,{scale:2,backgroundColor:"#ffffff"});
+    const img=canvas.toDataURL("image/png");
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({orientation:"landscape",unit:"pt",format:"a4"});
+    const pw=pdf.internal.pageSize.getWidth(), ph=pdf.internal.pageSize.getHeight();
+    let iw=pw-40, ih=(canvas.height*iw)/canvas.width;
+    if(ih>ph-40){ih=ph-40;iw=(canvas.width*ih)/canvas.height;}
+    pdf.addImage(img,"PNG",(pw-iw)/2,(ph-ih)/2,iw,ih);
+    pdf.save(`attendance-register-${S.year}-${pad(S.month+1)}.pdf`);
+  } catch(e){ console.error(e); alert("PDF export failed. Please try again."); }
+  btn.disabled=false; btn.textContent="Download PDF";
+}
+
+// ─── Start ───────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
